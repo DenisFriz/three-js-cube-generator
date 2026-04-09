@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Homework № 1</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="controls">
+      <div>
+        X:
+        <input
+          id="inputX"
+          type="number"
+          name="x"
+          placeholder="0"
+          value="6"
+          min="0"
+          max="20"
+        />
+      </div>
+      <div>
+        Y:
+        <input
+          id="inputY"
+          type="number"
+          name="y"
+          placeholder="0"
+          value="6"
+          min="0"
+          max="20"
+        />
+      </div>
+      <div>
+        Z:
+        <input
+          id="inputZ"
+          type="number"
+          name="z"
+          placeholder="0"
+          value="6"
+          min="0"
+          max="20"
+        />
+      </div>
+      <button id="generate">Generate</button>
+      <button id="explode">Explode</button>
+      <button id="collect">Collect</button>
+    </div>
+    <canvas class="webgl"></canvas>
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
