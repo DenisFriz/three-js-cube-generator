@@ -16,8 +16,8 @@ const inputValues = {};
 let exploded = false;
 let returning = false;
 let generatedMeshes = [];
-let targetPositions = [];
 let initialPositions = [];
+let explodePower = 1;
 
 generateButton.addEventListener("click", () => {
   const xValue = Number(inputX.value);
@@ -52,8 +52,9 @@ explodeButton.addEventListener("click", () => {
   }
 
   returning = false;
-  regenerateTargets();
+  explodePower++;
   exploded = true;
+  regenerateExplosion();
 });
 
 collectButton.addEventListener("click", () => {
@@ -63,14 +64,15 @@ collectButton.addEventListener("click", () => {
 
   exploded = false;
   returning = true;
+  explodePower = 1;
 });
 
-function validateInputValue(value, min = 0, max = 20) {
+function validateInputValue(value, min = 1, max = 20) {
   if (isNaN(value)) {
     alert("Not a number!");
     return false;
   }
-  if (value <= min || value > max) {
+  if (value < min || value > max) {
     alert(`Number must be between ${min} and ${max}!`);
     return false;
   }
@@ -143,6 +145,10 @@ function generateRandomGeometry() {
 function generateCube() {
   const total = inputValues.x * inputValues.y * inputValues.z;
 
+  const offsetX = (inputValues.x - 1) / 2;
+  const offsetY = (inputValues.y - 1) / 2;
+  const offsetZ = (inputValues.z - 1) / 2;
+
   for (let n = 0; n < total; n++) {
     const mesh = generateRandomGeometry();
 
@@ -150,38 +156,33 @@ function generateCube() {
     const j = Math.floor(n / inputValues.x) % inputValues.y;
     const k = Math.floor(n / (inputValues.x * inputValues.y));
 
-    const initPos = new THREE.Vector3(i, j, k);
+    const initPos = new THREE.Vector3(i - offsetX, j - offsetY, k - offsetZ);
+
     mesh.position.copy(initPos);
+    initialPositions.push(initPos);
+
+    mesh.rotationSpeed = {
+      x: Math.random() * 0.1 - 0.05,
+      y: Math.random() * 0.1 - 0.05,
+      z: Math.random() * 0.1 - 0.05,
+    };
 
     scene.add(mesh);
     generatedMeshes.push(mesh);
-    initialPositions.push(initPos);
 
-    const target = new THREE.Vector3(
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 10,
-    );
-    targetPositions.push(target);
+    const direction = mesh.position.clone().normalize();
+
+    mesh.velocity = direction.multiplyScalar(0.2 + Math.random() * 0.3);
   }
 }
 
 function removeCube() {
   generatedMeshes.forEach((mesh) => scene.remove(mesh));
   generatedMeshes = [];
-  targetPositions = [];
+  initialPositions = [];
   exploded = false;
   returning = false;
-}
-
-function regenerateTargets() {
-  targetPositions = targetPositions.map(() => {
-    return new THREE.Vector3(
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 10,
-      (Math.random() - 0.5) * 10,
-    );
-  });
+  explodePower = 1;
 }
 
 /**
@@ -209,7 +210,7 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   100,
 );
-camera.position.set(1, 1, 10);
+camera.position.set(1, 1, 20);
 scene.add(camera);
 
 const controls = new OrbitControls(camera, canvas);
@@ -223,11 +224,23 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setSize(sizes.width, sizes.height);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
+function regenerateExplosion() {
+  for (let i = 0; i < generatedMeshes.length; i++) {
+    const mesh = generatedMeshes[i];
+
+    const direction = mesh.position.clone().normalize();
+
+    mesh.velocity = direction.multiplyScalar(
+      (0.2 + Math.random() * 0.3) * explodePower,
+    );
+  }
+}
+
 /**
  * Animate
  */
 const timer = new Timer();
-const speed = 0.02;
+const speed = 0.06;
 const radius = 20;
 
 const tick = () => {
@@ -251,20 +264,25 @@ const tick = () => {
     const mesh = generatedMeshes[i];
 
     if (exploded) {
-      mesh.position.lerp(targetPositions[i], speed);
-      mesh.rotation.x += 0.01;
-      mesh.rotation.y += 0.01;
+      mesh.position.add(mesh.velocity);
+      mesh.velocity.multiplyScalar(0.98);
+      mesh.rotation.x += mesh.rotationSpeed.x;
+      mesh.rotation.y += mesh.rotationSpeed.y;
+      mesh.rotation.z += mesh.rotationSpeed.z;
     } else if (returning) {
       mesh.position.lerp(initialPositions[i], speed);
 
-      mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, 0, 0.05);
-      mesh.rotation.y = THREE.MathUtils.lerp(mesh.rotation.y, 0, 0.05);
+      mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, 0, 0.1);
+      mesh.rotation.y = THREE.MathUtils.lerp(mesh.rotation.y, 0, 0.1);
+      mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, 0, 0.1);
     }
   }
 
   if (
     returning &&
-    generatedMeshes.every((m, i) => m.position.equals(initialPositions[i]))
+    generatedMeshes.every(
+      (m, i) => m.position.distanceTo(initialPositions[i]) < 0.01,
+    )
   ) {
     returning = false;
   }
